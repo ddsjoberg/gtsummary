@@ -45,6 +45,16 @@
 #'   The evaluated value of `.header` is also available within `tbl_strata2(.tbl_fun)`
 #' @param .quiet `r lifecycle::badge("deprecated")`
 #'
+#' @section Column headers:
+#'
+#' With `.combine_with = "tbl_merge"`, each stratum's columns provide the
+#' following fields to [`modify_header()`] and [`modify_spanning_header()`].
+#'
+#' - `{strata_levels}` gives the stratum levels joined with `.sep`.
+#' - `{strata1_var}` and `{strata1_level}` give the first stratifying variable's
+#'   name and level. Use `{strata2_var}` and `{strata2_level}` for the second
+#'   variable, and so on in the order specified in `strata`.
+#'
 #' @section Tips:
 #'
 #' * `tbl_summary()`
@@ -259,6 +269,9 @@ tbl_strata_internal <- function(data,
 
   if (.combine_with == "tbl_merge") {
     tbl <- inject(tbl_merge(tbls = df_tbls$tbl, tbl_ids = df_tbls$tbl_id, !!!.combine_args))
+    tbl$table_styling$header <- .tbl_strata_add_header_stats(
+      tbl$table_styling$header, df_tbls, new_strata_names, .combine_args[["merge_vars"]]
+    )
   } else if (.combine_with == "tbl_stack") {
     tbl <- inject(tbl_stack(tbls = df_tbls$tbl, tbl_ids = df_tbls$tbl_id, !!!.combine_args, tbl_id_lbls = df_tbls$strata))
   }
@@ -269,6 +282,25 @@ tbl_strata_internal <- function(data,
   tbl
 }
 
+.tbl_strata_add_header_stats <- function(header, df_tbls, strata_names, merge_vars) {
+  merge_vars <- .tbl_merge_vars(df_tbls$tbl, merge_vars)
+  stratum_columns <- map(seq_len(nrow(df_tbls)), function(i) {
+    columns <- setdiff(names(df_tbls$tbl[[i]]$table_body), merge_vars)
+    paste0(columns, "_", i, recycle0 = TRUE)
+  })
+
+  column_index <- match(header$column, unlist(stratum_columns, use.names = FALSE))
+  strata_index <- rep(seq_along(stratum_columns), lengths(stratum_columns))[column_index]
+  header$modify_stat_strata_levels <- df_tbls$strata[strata_index]
+
+  for (i in seq_along(strata_names)) {
+    level <- as.character(df_tbls[[names(strata_names)[i]]])
+    header[[paste0("modify_stat_strata", i, "_level")]] <- level[strata_index]
+    header[[paste0("modify_stat_strata", i, "_var")]] <- rep(strata_names[[i]], nrow(df_tbls))[strata_index]
+  }
+
+  header
+}
 nest_df_and_svy <- function(data, strata) {
   # if data frame, return nested tibble
   if (is.data.frame(data)) {

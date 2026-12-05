@@ -86,6 +86,19 @@ Tables are created \emph{independently} within each stratum.
 When merging, keep in mind that merging works best with \strong{like tables}.
 See \code{\link[=tbl_merge]{tbl_merge()}} for details.
 }
+\section{Column headers}{
+
+
+With \code{.combine_with = "tbl_merge"}, each stratum's columns provide the
+following fields to \code{\link[=modify_header]{modify_header()}} and \code{\link[=modify_spanning_header]{modify_spanning_header()}}.
+\itemize{
+\item \code{{strata_levels}} gives the stratum levels joined with \code{.sep}.
+\item \code{{strata1_var}} and \code{{strata1_level}} give the first stratifying variable's
+name and level. Use \code{{strata2_var}} and \code{{strata2_level}} for the second
+variable, and so on in the order specified in \code{strata}.
+}
+}
+
 \section{Tips}{
 
 \itemize{

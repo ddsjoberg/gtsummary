@@ -103,17 +103,7 @@ tbl_merge <- function(tbls, tab_spanner = NULL, merge_vars = NULL, tbl_ids = NUL
   }
 
   # setting the merging columns ------------------------------------------------
-  if (is_empty(merge_vars)) {
-    merge_vars <-
-      dplyr::select(tbls[[1]]$table_body,
-                    any_of(c("variable", "row_type", "var_label", "label")),
-                    cards::all_ard_groups()) |>
-      names()
-  }
-  # merge columns will be those that appear in all tbls
-  merge_vars <-
-    map(tbls, ~names(.x$table_body)) |>
-    reduce(.f = intersect, .init = merge_vars)
+  merge_vars <- .tbl_merge_vars(tbls, merge_vars)
 
   if (is_empty(merge_vars)) {
     cli::cli_abort(
@@ -189,6 +179,21 @@ tbl_merge <- function(tbls, tab_spanner = NULL, merge_vars = NULL, tbl_ids = NUL
   x
 }
 
+.tbl_merge_vars <- function(tbls, merge_vars) {
+  if (is_empty(merge_vars)) {
+    merge_vars <-
+      dplyr::select(
+        tbls[[1]]$table_body,
+        any_of(c("variable", "row_type", "var_label", "label")),
+        cards::all_ard_groups()
+      ) |>
+      names()
+  }
+
+  # Merge columns must be present in every table.
+  map(tbls, ~ names(.x$table_body)) |>
+    reduce(.f = intersect, .init = merge_vars)
+}
 .tbl_merge_update_table_styling <- function(x, tbls, merge_vars) {
   # update table_styling$header
   x$table_styling$header <-

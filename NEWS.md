@@ -1,5 +1,7 @@
 # gtsummary (development version)
 
+* Tables combined by default with `tbl_strata()` and `tbl_strata2()` now expose their stratifying variable names and levels to `modify_header()` and `modify_spanning_header()`. (#1962)
+
 # gtsummary 2.7.0
 
 ## New Features and Functions
