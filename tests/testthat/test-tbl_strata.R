@@ -115,6 +115,7 @@ test_that("tbl_strata(.combine_with) works as expected", {
   expect_equal(length(tbl$tbls), 3)
   expect_true("groupname_col" %in% names(tbl$table_body))
   expect_true(all(c("Grade I", "Grade II", "Grade III") %in% tbl$table_body$groupname_col))
+  expect_false(any(startsWith(names(tbl$table_styling$header), "modify_stat_strata")))
 })
 
 test_that("tbl_strata(.header) works as expected", {
@@ -227,6 +228,61 @@ test_that("tbl_strata(.combine_with) works as expected", {
 })
 
 
+test_that("tbl_strata exposes stratum details in column headers", {
+  tbl <-
+    trial |>
+    tbl_strata(
+      c(trt, grade),
+      ~ tbl_summary(.x, include = age, type = age ~ "continuous"),
+      .sep = " / ",
+      .combine_args = list(
+        tab_spanner = FALSE,
+        merge_vars = c("variable", "row_type", "var_label", "label", "var_type")
+      )
+    ) |>
+    modify_header(
+      all_stat_cols() ~ "{strata1_var}={strata1_level} | {strata2_var}={strata2_level} | {strata_levels} | N={N}"
+    )
+
+  header <- tbl$table_styling$header
+  expect_identical(
+    header$label[startsWith(header$column, "stat_0_")],
+    c(
+      "trt=Drug A | grade=I | Drug A / I | N=35",
+      "trt=Drug A | grade=II | Drug A / II | N=32",
+      "trt=Drug A | grade=III | Drug A / III | N=31",
+      "trt=Drug B | grade=I | Drug B / I | N=33",
+      "trt=Drug B | grade=II | Drug B / II | N=36",
+      "trt=Drug B | grade=III | Drug B / III | N=33"
+    )
+  )
+  expect_identical(
+    header$modify_stat_strata_levels[header$column %in% c("label", "var_type")],
+    rep(NA_character_, 2L)
+  )
+
+  tbl <- modify_spanning_header(tbl, all_stat_cols() ~ "{strata_levels}")
+  expect_identical(
+    as.character(tbl$table_styling$spanning_header$spanning_header),
+    c("Drug A / I", "Drug A / II", "Drug A / III", "Drug B / I", "Drug B / II", "Drug B / III")
+  )
+})
+
+test_that("tbl_strata2 exposes stratum details for merged columns", {
+  tbl <-
+    trial |>
+    tbl_strata2(
+      trt,
+      ~ tbl_summary(.x, include = age, type = age ~ "continuous")
+    ) |>
+    modify_header(all_stat_cols() ~ "{strata1_var}={strata1_level}")
+
+  header <- tbl$table_styling$header
+  expect_identical(
+    header$label[startsWith(header$column, "stat_0_")],
+    c("trt=Drug A", "trt=Drug B")
+  )
+})
 test_that("tbl_strata(.combine_args) works as expected", {
   expect_silent(
     tbl <- trial |>
