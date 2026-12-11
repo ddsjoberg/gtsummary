@@ -491,3 +491,224 @@ test_that("pkgwide-chr:footnote_symbol", {
   expect_equal(ft_calls$footnote_header[[1]]$ref_symbols, "*")
   expect_equal(ft_calls$footnote_header[[2]]$ref_symbols, "\u2020")
 })
+
+# style_number-arg:big.mark / decimal.mark -------------------------------------
+test_that("style_number-arg:big.mark and style_number-arg:decimal.mark", {
+  expect_equal(
+    with_gtsummary_theme(
+      x = list(
+        "style_number-arg:decimal.mark" = ",",
+        "style_number-arg:big.mark" = " "
+      ),
+      expr = style_number(c(1234.56, 0.5), digits = 1)
+    ),
+    c("1 234,6", "0,5")
+  )
+
+  # theme applies through tbl_summary continuous stats as well
+  expect_equal(
+    with_gtsummary_theme(
+      x = list(
+        "style_number-arg:decimal.mark" = ",",
+        "style_number-arg:big.mark" = " ",
+        "tbl_summary-arg:digits" = list(all_continuous() ~ 1)
+      ),
+      expr =
+        trial |>
+          tbl_summary(include = age, missing = "no") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(stat_0)
+    ),
+    "47,0 (38,0, 57,0)"
+  )
+})
+
+# pkgwide-fn:pvalue_fun --------------------------------------------------------
+test_that("pkgwide-fn:pvalue_fun", {
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("pkgwide-fn:pvalue_fun" = label_style_pvalue(digits = 3)),
+      expr =
+        trial |>
+          tbl_summary(by = trt, include = age, missing = "no") |>
+          add_p() |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(p.value) |>
+          dplyr::first()
+    ),
+    "0.718"
+  )
+})
+
+# tbl_summary-arg:missing_text -------------------------------------------------
+test_that("tbl_summary-arg:missing_text", {
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("tbl_summary-arg:missing_text" = "(MISSING)"),
+      expr =
+        trial |>
+          tbl_summary(include = age, missing = "always") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(label) |>
+          dplyr::last()
+    ),
+    "(MISSING)"
+  )
+})
+
+# tbl_summary-arg:percent ------------------------------------------------------
+test_that("tbl_summary-arg:percent", {
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("tbl_summary-arg:percent" = "row"),
+      expr =
+        trial |>
+          tbl_summary(by = trt, include = response, missing = "no") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(stat_1)
+    ),
+    "28 (46%)"
+  )
+
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("tbl_summary-arg:percent" = "column"),
+      expr =
+        trial |>
+          tbl_summary(by = trt, include = response, missing = "no") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(stat_1)
+    ),
+    "28 (29%)"
+  )
+})
+
+# tbl_summary-arg:digits -------------------------------------------------------
+test_that("tbl_summary-arg:digits", {
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("tbl_summary-arg:digits" = list(all_continuous() ~ 1)),
+      expr =
+        trial |>
+          tbl_summary(include = age, missing = "no") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(stat_0)
+    ),
+    "47.0 (38.0, 57.0)"
+  )
+})
+
+# tbl_summary-arg:statistic ----------------------------------------------------
+test_that("tbl_summary-arg:statistic", {
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("tbl_summary-arg:statistic" = list(all_continuous() ~ "{mean} ({sd})")),
+      expr =
+        trial |>
+          tbl_summary(include = age, missing = "no") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(stat_0)
+    ),
+    "47 (14)"
+  )
+})
+
+# tbl_summary-arg:sort ---------------------------------------------------------
+test_that("tbl_summary-arg:sort", {
+  df <- data.frame(x = factor(c("b", "b", "b", "a", "c", "c"), levels = c("a", "b", "c")))
+
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("tbl_summary-arg:sort" = list(all_categorical() ~ "frequency")),
+      expr =
+        tbl_summary(df, include = x, missing = "no") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(label)
+    ),
+    c("x", "b", "c", "a")
+  )
+
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("tbl_summary-arg:sort" = list(all_categorical() ~ "alphanumeric")),
+      expr =
+        tbl_summary(df, include = x, missing = "no") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(label)
+    ),
+    c("x", "a", "b", "c")
+  )
+})
+
+# tbl_summary-arg:type ---------------------------------------------------------
+test_that("tbl_summary-arg:type", {
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("tbl_summary-arg:type" = list(response ~ "categorical")),
+      expr =
+        trial |>
+          tbl_summary(include = response, missing = "no") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(label)
+    ),
+    c("Tumor Response", "0", "1")
+  )
+})
+
+# tbl_summary-arg:value --------------------------------------------------------
+test_that("tbl_summary-arg:value", {
+  # dichotomous summary shows the selected level only
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("tbl_summary-arg:value" = list(response ~ "0")),
+      expr =
+        trial |>
+          tbl_summary(include = response, missing = "no") |>
+          as_tibble(col_labels = FALSE)
+    ),
+    dplyr::tibble(label = "Tumor Response", stat_0 = "132 (68%)")
+  )
+})
+
+# add_stat_label-arg:location --------------------------------------------------
+test_that("add_stat_label-arg:location", {
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("add_stat_label-arg:location" = "column"),
+      expr =
+        trial |>
+          tbl_summary(include = age, missing = "no") |>
+          add_stat_label() |>
+          as_tibble() |>
+          names()
+    ),
+    c("**Characteristic**", "**Statistic**", "**N = 200**")
+  )
+
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("add_stat_label-arg:location" = "row"),
+      expr =
+        trial |>
+          tbl_summary(include = age, missing = "no") |>
+          add_stat_label() |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(label)
+    ),
+    "Age, Median (Q1, Q3)"
+  )
+
+  # explicit argument still overrides the theme default
+  expect_equal(
+    with_gtsummary_theme(
+      x = list("add_stat_label-arg:location" = "column"),
+      expr =
+        trial |>
+          tbl_summary(include = age, missing = "no") |>
+          add_stat_label(location = "row") |>
+          as_tibble(col_labels = FALSE) |>
+          dplyr::pull(label)
+    ),
+    "Age, Median (Q1, Q3)"
+  )
+})
