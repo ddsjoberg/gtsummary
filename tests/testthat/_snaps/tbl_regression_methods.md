@@ -50,46 +50,19 @@
 # tbl_regression.mira()
 
     Code
-      as.data.frame(tbl_regression(with(suppressWarnings(mice::mice(trial, m = 2)),
-      lm(age ~ marker + grade))))
+      as.data.frame(tbl_regression(models))
     Output
-      
-       iter imp variable
-        1   1  age  marker  response
-        1   2  age  marker  response
-        2   1  age  marker  response
-        2   2  age  marker  response
-        3   1  age  marker  response
-        3   2  age  marker  response
-        4   1  age  marker  response
-        4   2  age  marker  response
-        5   1  age  marker  response
-        5   2  age  marker  response
           **Characteristic** **Beta** **95% CI** **p-value**
-      1 Marker Level (ng/mL)     0.24  -2.2, 2.6         0.8
+      1 Marker Level (ng/mL)     0.02  -2.4, 2.4        >0.9
       2                Grade     <NA>       <NA>        <NA>
       3                    I     <NA>       <NA>        <NA>
-      4                   II      1.3  -4.5, 7.0         0.7
-      5                  III      1.9  -3.3, 7.1         0.5
+      4                   II      1.5  -3.5, 6.5         0.6
+      5                  III      1.9  -2.9, 6.8         0.4
 
 ---
 
     Code
-      as.data.frame(tbl_regression(mice::pool(with(suppressWarnings(mice::mice(trial,
-        m = 2)), lm(age ~ marker + grade)))))
-    Output
-      
-       iter imp variable
-        1   1  age  marker  response
-        1   2  age  marker  response
-        2   1  age  marker  response
-        2   2  age  marker  response
-        3   1  age  marker  response
-        3   2  age  marker  response
-        4   1  age  marker  response
-        4   2  age  marker  response
-        5   1  age  marker  response
-        5   2  age  marker  response
+      as.data.frame(tbl_regression(mice::pool(models)))
     Message
       i Pass the <mice> model to `tbl_regression()` before models have been combined with `mice::pool()`.
       * The default tidier, `pool_and_tidy_mice()`, will both pool and tidy the regression model.

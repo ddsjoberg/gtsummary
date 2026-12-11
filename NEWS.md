@@ -1,5 +1,7 @@
 # gtsummary (development version)
 
+* The `tbl_regression.mira()` snapshot now uses fixed model fits so changes in `mice` imputation do not affect the pooling test. (#2511)
+
 # gtsummary 2.7.0
 
 ## New Features and Functions

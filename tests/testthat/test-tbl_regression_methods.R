@@ -38,26 +38,32 @@ test_that("tbl_regression.survreg()", {
 })
 
 test_that("tbl_regression.mira()", {
-  withr::local_seed(11235)
   skip_if_pkg_not_installed("mice")
 
+  # Use fixed completed datasets so changes in mice's imputations do not
+  # change the fitted models in this pooling test.
+  fits <- lapply(c(-1, 1), function(offset) {
+    data <- trial
+    data$age[is.na(data$age)] <- 50 + 5 * offset
+    data$marker[is.na(data$marker)] <- 1 + 0.5 * offset
+    stats::lm(age ~ marker + grade, data = data)
+  })
+  models <- mice::as.mira(fits)
+
   expect_snapshot(
-    suppressWarnings(mice::mice(trial, m = 2)) |>
-      with(lm(age ~ marker + grade)) |>
+    models |>
       tbl_regression() |>
       as.data.frame()
   )
 
   # proper message about not pooling the results before `tbl_regression()`
   expect_snapshot(
-    suppressWarnings(mice::mice(trial, m = 2)) |>
-      with(lm(age ~ marker + grade)) |>
+    models |>
       mice::pool() |>
       tbl_regression() |>
       as.data.frame()
   )
 })
-
 test_that("tbl_regression.lmerMod()", {
   skip_if_pkg_not_installed(c("lme4", "broom.mixed"))
 
