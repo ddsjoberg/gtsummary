@@ -20,8 +20,10 @@ table created with \code{tbl_continuous()}}
 
 \item{test}{List of formulas specifying statistical tests to perform for each
 variable.
-Default is two-way ANOVA when \verb{by=} is not \code{NULL}, and has the same defaults
-as \code{add_p.tbl_continuous()} when \code{by = NULL}.
+When \code{by} is specified and \code{group = NULL}, the default is \code{"anova_2way"}.
+This test reports the overall F-test for an additive model with the row
+variable and \code{by} as predictors.
+When \code{by = NULL}, the defaults match \code{\link[=add_p.tbl_summary]{add_p.tbl_summary()}}.
 See \link{tests} for details, more tests, and instruction for implementing a custom test.}
 
 \item{pvalue_fun}{(\code{function})\cr

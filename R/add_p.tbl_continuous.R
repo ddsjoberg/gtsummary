@@ -5,8 +5,10 @@
 #'   table created with `tbl_continuous()`
 #' @param test List of formulas specifying statistical tests to perform for each
 #' variable.
-#' Default is two-way ANOVA when `by=` is not `NULL`, and has the same defaults
-#' as `add_p.tbl_continuous()` when `by = NULL`.
+#' When `by` is specified and `group = NULL`, the default is `"anova_2way"`.
+#' This test reports the overall F-test for an additive model with the row
+#' variable and `by` as predictors.
+#' When `by = NULL`, the defaults match [add_p.tbl_summary()].
 #' See [tests] for details, more tests, and instruction for implementing a custom test.
 #' @export
 #' @return 'tbl_continuous' object
