@@ -566,7 +566,7 @@ add_p_test_anova_2way <- function(data, variable, by, continuous_variable, ...) 
   ) |>
     broom::glance() |>
     dplyr::select("statistic", "p.value") |>
-    mutate(method = "Two-way ANOVA")
+    mutate(method = "Two-way ANOVA (overall additive model F-test)")
 }
 
 add_p_test_tbl_summary_to_tbl_continuous <- function(data, variable, by, continuous_variable, test.args = NULL, group = NULL,

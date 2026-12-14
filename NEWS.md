@@ -1,5 +1,7 @@
 # gtsummary (development version)
 
+* The default `add_p.tbl_continuous()` footnote for two-way ANOVA now identifies the overall additive model F-test. (#2514)
+
 # gtsummary 2.7.0
 
 ## New Features and Functions

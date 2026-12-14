@@ -14,6 +14,12 @@ test_that("add_p.tbl_continuous() works", {
     1 - pf(compare$fstatistic[1], compare$fstatistic[2], compare$fstatistic[3]),
     ignore_attr = TRUE
   )
+  expect_equal(
+    tbl$table_styling$footnote_header |>
+      dplyr::filter(column == "p.value") |>
+      dplyr::pull(footnote),
+    "Two-way ANOVA (overall additive model F-test)"
+  )
 })
 
 test_that("add_p.tbl_continuous(test) works", {
