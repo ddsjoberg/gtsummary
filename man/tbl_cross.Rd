@@ -67,10 +67,12 @@ row and column margins.}
 Must be one of \code{c("ifany", "no", "always")}.}
 
 \item{missing_text}{(\code{string})\cr
-String indicating text shown on missing row. Default is \code{"Unknown"}}
+Text to display for missing values. Defaults to \code{"Unknown"} or its translation
+under the active language theme.}
 
 \item{margin_text}{(\code{string})\cr
-Text to display for margin totals. Default is \code{"Total"}}
+Text to display for margin totals. Defaults to \code{"Total"} or its translation
+under the active language theme.}
 }
 \value{
 A \code{tbl_cross} object

@@ -1,5 +1,7 @@
 # gtsummary (development version)
 
+* Fixed `tbl_cross()` so its default labels for missing values and margin totals follow the active language theme. (#2516)
+
 * Fixed `tbl_cross()` combining missing observations with an existing factor level when both use the same label. (#2515)
 
 # gtsummary 2.7.0

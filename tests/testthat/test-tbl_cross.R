@@ -10,6 +10,45 @@ test_that("tbl_cross(data) works", {
   expect_snapshot(tbl_cross(trial2) |> as.data.frame()) # First and second cols
 })
 
+test_that("tbl_cross translates default missing and margin labels", {
+  data <- data.frame(
+    x = c("A", "Unbekannt", NA),
+    y = c("Unbekannt", "B", NA)
+  )
+  with_gtsummary_theme(theme_gtsummary_language("de", set_theme = FALSE), {
+    out <- tbl_cross(data, x, y)
+    expect_equal(
+      out$table_body$stat_0[which(out$table_body$label == "Unbekannt")],
+      c("1", "1")
+    )
+    expect_equal(
+      sum(out$table_styling$header$label == "Unbekannt", na.rm = TRUE),
+      2
+    )
+    expect_equal(out$table_body$stat_0[which(out$table_body$label == "Gesamt")], "3")
+    expect_equal(
+      out$table_styling$header$label[out$table_styling$header$column == "stat_0"],
+      "Gesamt"
+    )
+
+    custom <- tbl_cross(data, x, y, missing_text = "Unknown", margin_text = "Total")
+    expect_true(all(c("Unknown", "Total") %in% custom$table_body$label))
+    expect_true(all(c("Unknown", "Total") %in% custom$table_styling$header$label))
+  })
+
+  totals <- c(se = "Totalt", kr = "합계")
+  for (lang in names(totals)) {
+    out <- with_gtsummary_theme(
+      theme_gtsummary_language(lang, set_theme = FALSE),
+      tbl_cross(data, x, y)
+    )
+    expect_equal(
+      out$table_styling$header$label[out$table_styling$header$column == "stat_0"],
+      totals[[lang]]
+    )
+  }
+})
+
 test_that("tbl_cross(data) errors properly", {
   # Errors thrown when bad data argument passed
   expect_snapshot(error = TRUE, tbl_cross())

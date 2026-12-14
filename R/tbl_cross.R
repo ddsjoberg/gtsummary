@@ -23,7 +23,8 @@
 #'   Default is `c("row", "column")`. Use `margin  = NULL` to suppress both
 #'   row and column margins.
 #' @param margin_text (`string`)\cr
-#'   Text to display for margin totals. Default is `"Total"`
+#'   Text to display for margin totals. Defaults to `"Total"` or its translation
+#'   under the active language theme.
 #' @param digits (`numeric`/`list`/`function`)\cr
 #'   Specifies the number of decimal
 #'   places to round the summary statistics.
@@ -40,7 +41,8 @@
 #'   Must be one of `c("ifany", "no", "always")`.
 #'
 #' @param missing_text (`string`)\cr
-#'   String indicating text shown on missing row. Default is `"Unknown"`
+#'   Text to display for missing values. Defaults to `"Unknown"` or its translation
+#'   under the active language theme.
 #' @inheritParams tbl_summary
 #'
 #' @author Karissa Whiting, Daniel D. Sjoberg
@@ -82,6 +84,8 @@ tbl_cross <- function(data,
   percent <- arg_match(percent)
   if (!is_empty(margin)) margin <- arg_match(margin, multiple = TRUE)
   missing <- arg_match(missing)
+  if (missing(missing_text)) missing_text <- translate_string(missing_text)
+  if (missing(margin_text)) margin_text <- translate_string(margin_text)
   check_string(missing_text)
   check_string(margin_text)
   check_string(statistic)
