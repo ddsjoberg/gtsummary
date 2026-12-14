@@ -132,25 +132,27 @@ tbl_cross <- function(data,
     set_names(intersect(c(row, col, "..total.."), names(data)))
 
   # omit missing data, or factorize missing level ------------------------------
-  data <- data |>
-    dplyr::mutate(
-      across(all_of(c(row, col)), as.factor),
-      across(
-        all_of(c(row, col)),
-        ~ switch(
-          .env$missing,
-          "no" = .,
-          "ifany" =
-            case_switch(
-              any(is.na(.)) ~ fct_na_value_to_level(., level = missing_text),
-              .default = .
-            ),
-          "always" =
-            fct_na_value_to_level(., level = missing_text)
-        )
-      )
-    )
+  data <- data |> dplyr::mutate(across(all_of(c(row, col)), as.factor))
 
+  missing_levels <- map_chr(data[c(row, col)], function(x) {
+    if (missing == "no" || (missing == "ifany" && !anyNA(x))) {
+      return(NA_character_)
+    }
+
+    # Keep missing observations distinct from an existing level.
+    if (missing_text %in% levels(x)) {
+      return(utils::tail(make.unique(c(levels(x), missing_text)), 1L))
+    }
+    missing_text
+  })
+
+  if (any(!is.na(missing_levels))) {
+    data <- data |>
+      dplyr::mutate(across(all_of(c(row, col)), function(x) {
+        level <- missing_levels[[dplyr::cur_column()]]
+        if (is.na(level)) x else fct_na_value_to_level(x, level = level)
+      }))
+  }
   if (missing == "no") {
     n_missing <- !stats::complete.cases(data[c(row, col)]) %>% sum()
     data <- tidyr::drop_na(data, all_of(c(row, col)))
@@ -187,6 +189,17 @@ tbl_cross <- function(data,
       remove_footnote_header("stat_0")
   }
 
+  # Display the requested label for any distinct internal missing levels.
+  relabel <- missing_levels[!is.na(missing_levels) & missing_levels != missing_text]
+  if (row %in% names(relabel)) {
+    x$table_body$label[x$table_body$row_type == "level" & x$table_body$label %in% relabel[[row]]] <-
+      missing_text
+  }
+  if (length(col) && col %in% names(relabel)) {
+    header <- x$table_styling$header
+    header$label[header$modify_stat_level %in% relabel[[col]]] <- missing_text
+    x$table_styling$header <- header
+  }
   # returning results ----------------------------------------------------------
   # update inputs and call list in return
   x[["call_list"]] <- list(tbl_cross = match.call())
