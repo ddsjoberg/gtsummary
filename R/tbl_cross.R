@@ -23,7 +23,8 @@
 #'   Default is `c("row", "column")`. Use `margin  = NULL` to suppress both
 #'   row and column margins.
 #' @param margin_text (`string`)\cr
-#'   Text to display for margin totals. Default is `"Total"`
+#'   Text to display for margin totals. Defaults to `"Total"` or its translation
+#'   under the active language theme.
 #' @param digits (`numeric`/`list`/`function`)\cr
 #'   Specifies the number of decimal
 #'   places to round the summary statistics.
@@ -40,7 +41,8 @@
 #'   Must be one of `c("ifany", "no", "always")`.
 #'
 #' @param missing_text (`string`)\cr
-#'   String indicating text shown on missing row. Default is `"Unknown"`
+#'   Text to display for missing values. Defaults to `"Unknown"` or its translation
+#'   under the active language theme.
 #' @inheritParams tbl_summary
 #'
 #' @author Karissa Whiting, Daniel D. Sjoberg
@@ -82,6 +84,8 @@ tbl_cross <- function(data,
   percent <- arg_match(percent)
   if (!is_empty(margin)) margin <- arg_match(margin, multiple = TRUE)
   missing <- arg_match(missing)
+  if (missing(missing_text)) missing_text <- translate_string(missing_text)
+  if (missing(margin_text)) margin_text <- translate_string(margin_text)
   check_string(missing_text)
   check_string(margin_text)
   check_string(statistic)
@@ -132,25 +136,27 @@ tbl_cross <- function(data,
     set_names(intersect(c(row, col, "..total.."), names(data)))
 
   # omit missing data, or factorize missing level ------------------------------
-  data <- data |>
-    dplyr::mutate(
-      across(all_of(c(row, col)), as.factor),
-      across(
-        all_of(c(row, col)),
-        ~ switch(
-          .env$missing,
-          "no" = .,
-          "ifany" =
-            case_switch(
-              any(is.na(.)) ~ fct_na_value_to_level(., level = missing_text),
-              .default = .
-            ),
-          "always" =
-            fct_na_value_to_level(., level = missing_text)
-        )
-      )
-    )
+  data <- data |> dplyr::mutate(across(all_of(c(row, col)), as.factor))
 
+  missing_levels <- map_chr(data[c(row, col)], function(x) {
+    if (missing == "no" || (missing == "ifany" && !anyNA(x))) {
+      return(NA_character_)
+    }
+
+    # Keep missing observations distinct from an existing level.
+    if (missing_text %in% levels(x)) {
+      return(utils::tail(make.unique(c(levels(x), missing_text)), 1L))
+    }
+    missing_text
+  })
+
+  if (any(!is.na(missing_levels))) {
+    data <- data |>
+      dplyr::mutate(across(all_of(c(row, col)), function(x) {
+        level <- missing_levels[[dplyr::cur_column()]]
+        if (is.na(level)) x else fct_na_value_to_level(x, level = level)
+      }))
+  }
   if (missing == "no") {
     n_missing <- !stats::complete.cases(data[c(row, col)]) %>% sum()
     data <- tidyr::drop_na(data, all_of(c(row, col)))
@@ -187,6 +193,17 @@ tbl_cross <- function(data,
       remove_footnote_header("stat_0")
   }
 
+  # Display the requested label for any distinct internal missing levels.
+  relabel <- missing_levels[!is.na(missing_levels) & missing_levels != missing_text]
+  if (row %in% names(relabel)) {
+    x$table_body$label[x$table_body$row_type == "level" & x$table_body$label %in% relabel[[row]]] <-
+      missing_text
+  }
+  if (length(col) && col %in% names(relabel)) {
+    header <- x$table_styling$header
+    header$label[header$modify_stat_level %in% relabel[[col]]] <- missing_text
+    x$table_styling$header <- header
+  }
   # returning results ----------------------------------------------------------
   # update inputs and call list in return
   x[["call_list"]] <- list(tbl_cross = match.call())

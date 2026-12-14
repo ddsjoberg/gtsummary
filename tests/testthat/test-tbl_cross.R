@@ -10,6 +10,45 @@ test_that("tbl_cross(data) works", {
   expect_snapshot(tbl_cross(trial2) |> as.data.frame()) # First and second cols
 })
 
+test_that("tbl_cross translates default missing and margin labels", {
+  data <- data.frame(
+    x = c("A", "Unbekannt", NA),
+    y = c("Unbekannt", "B", NA)
+  )
+  with_gtsummary_theme(theme_gtsummary_language("de", set_theme = FALSE), {
+    out <- tbl_cross(data, x, y)
+    expect_equal(
+      out$table_body$stat_0[which(out$table_body$label == "Unbekannt")],
+      c("1", "1")
+    )
+    expect_equal(
+      sum(out$table_styling$header$label == "Unbekannt", na.rm = TRUE),
+      2
+    )
+    expect_equal(out$table_body$stat_0[which(out$table_body$label == "Gesamt")], "3")
+    expect_equal(
+      out$table_styling$header$label[out$table_styling$header$column == "stat_0"],
+      "Gesamt"
+    )
+
+    custom <- tbl_cross(data, x, y, missing_text = "Unknown", margin_text = "Total")
+    expect_true(all(c("Unknown", "Total") %in% custom$table_body$label))
+    expect_true(all(c("Unknown", "Total") %in% custom$table_styling$header$label))
+  })
+
+  totals <- c(se = "Totalt", kr = "합계")
+  for (lang in names(totals)) {
+    out <- with_gtsummary_theme(
+      theme_gtsummary_language(lang, set_theme = FALSE),
+      tbl_cross(data, x, y)
+    )
+    expect_equal(
+      out$table_styling$header$label[out$table_styling$header$column == "stat_0"],
+      totals[[lang]]
+    )
+  }
+})
+
 test_that("tbl_cross(data) errors properly", {
   # Errors thrown when bad data argument passed
   expect_snapshot(error = TRUE, tbl_cross())
@@ -138,3 +177,40 @@ test_that("tbl_cross() works with column named missing", {
   )
 })
 
+
+test_that("tbl_cross() keeps missing observations distinct from an existing level", {
+  data <- tibble::tibble(
+    x = factor(c("A", "Unknown", NA)),
+    y = factor(c("G1", "G1", "G2"))
+  )
+
+  out <- tbl_cross(data, x, y)
+  rows <- out$table_body |> dplyr::filter(.data$label == "Unknown")
+  expect_identical(rows$stat_1, c("1", "0"))
+  expect_identical(rows$stat_2, c("0", "1"))
+
+  out_no <- tbl_cross(data, x, y, missing = "no") |> suppressMessages()
+  expect_identical(out_no$table_body$stat_0[out_no$table_body$label == "Unknown"], "1")
+
+  out_always <- tbl_cross(data[1:2, ], x, y, missing = "always")
+  expect_identical(out_always$table_body$stat_0[out_always$table_body$label == "Unknown"], c("1", "0"))
+})
+
+test_that("tbl_cross() relabels distinct missing categories in both dimensions", {
+  data <- tibble::tibble(
+    x = factor(c("A", "Unavailable", NA, "Unavailable.1")),
+    y = factor(c("G", "Unavailable", "Unavailable.1", NA))
+  )
+
+  out <- tbl_cross(data, x, y, missing_text = "Unavailable")
+  rows <- out$table_body |> dplyr::filter(.data$label == "Unavailable")
+  cols <- out$table_styling$header |>
+    dplyr::filter(.data$label == "Unavailable") |>
+    dplyr::pull("column")
+  expect_length(cols, 2L)
+  expect_identical(as.matrix(rows[cols]), matrix(c("1", "0", "0", "0"), nrow = 2L, dimnames = list(NULL, cols)))
+  expect_false(anyNA(out$tbl_data$x))
+  expect_false(anyNA(out$tbl_data$y))
+  expect_identical(nlevels(out$tbl_data$x), 4L)
+  expect_identical(nlevels(out$tbl_data$y), 4L)
+})
