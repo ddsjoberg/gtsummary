@@ -66,6 +66,11 @@
 #'     Use the `tbl_summary(missing)` argument to ensure there is always/never
 #'     a missing row for the combining of the tables.
 #'
+#' @section Stratum counts:
+#' The result contains an Analysis Results Dataset (ARD) of the observed stratum
+#' counts in `$cards$tbl_strata`. For a survey design, it contains the rounded
+#' weighted count and the unweighted count for each stratum.
+#'
 #' @author Daniel D. Sjoberg
 #' @name tbl_strata
 #'
@@ -266,6 +271,7 @@ tbl_strata_internal <- function(data,
   # return tbl -----------------------------------------------------------------
   tbl$df_strata <- df_tbls %>% dplyr::select(starts_with("strata_"), "header")
   class(tbl) <- c("tbl_strata", .combine_with, "gtsummary")
+  tbl$cards$tbl_strata <- strata_count_ard(df_tbls, strata, is_survey(data))
   tbl
 }
 
@@ -334,4 +340,42 @@ strata_header_stats <- function(data, strata, .sep) {
     dplyr::count(.data$strata, .drop = FALSE) %>%
     dplyr::arrange(.data$strata) %>%
     dplyr::mutate(N = sum(.data$n), p = .data$n / .data$N)
+}
+
+strata_count_ard <- function(df_tbls, strata, survey) {
+  last <- length(strata)
+  ard <- dplyr::tibble(
+    variable = strata[last],
+    variable_level = as.list(df_tbls[[paste0("strata_", last)]]),
+    context = "tabulate",
+    stat_name = "n",
+    stat_label = "n",
+    stat = if (survey) {
+      map(df_tbls$data, ~ round(sum(stats::weights(.x))))
+    } else {
+      map(df_tbls$data, nrow)
+    },
+    fmt_fun = list(NULL),
+    warning = list(NULL),
+    error = list(NULL)
+  )
+
+  for (i in seq_len(last - 1L)) {
+    ard[[paste0("group", i)]] <- rep(strata[i], nrow(ard))
+    ard[[paste0("group", i, "_level")]] <- as.list(df_tbls[[paste0("strata_", i)]])
+  }
+
+  if (survey) {
+    ard <- dplyr::bind_rows(
+      ard,
+      dplyr::mutate(
+        ard,
+        stat_name = "n_unweighted",
+        stat_label = "Unweighted n",
+        stat = map(df_tbls$data, ~ nrow(.x$variables))
+      )
+    )
+  }
+
+  cards::as_card(dplyr::relocate(ard, starts_with("group")))
 }

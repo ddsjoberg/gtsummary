@@ -1,5 +1,7 @@
 # gtsummary (development version)
 
+* `tbl_strata()` and `tbl_strata2()` now save counts for the observed strata in `result$cards$tbl_strata`. (#2267)
+
 # gtsummary 2.7.0
 
 ## New Features and Functions
