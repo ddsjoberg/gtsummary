@@ -1,5 +1,7 @@
 # gtsummary (development version)
 
+* Added an article showing how to define a custom table class and extend an existing {gtsummary} function. (#2286)
+
 # gtsummary 2.7.0
 
 ## New Features and Functions
