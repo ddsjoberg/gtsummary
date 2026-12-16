@@ -1,0 +1,51 @@
+---
+title: "Extending gtsummary functions"
+---
+
+An extension can construct a {gtsummary} table and provide methods for its own table class. This example creates a table of missing values and adds an `add_n()` method that displays the total number of rows.
+
+## Create a table class
+
+Supply a data frame with one row per variable to `as_gtsummary()`. The `variable`, `row_type`, and `label` columns identify the rows for other {gtsummary} functions. Store the input row count with the table so the `add_n()` method can use it later.
+
+```{r table-class}
+tbl_missingness <- function(data) {
+  table_body <- dplyr::tibble(
+    variable = names(data),
+    row_type = "label",
+    label = names(data),
+    n_missing = vapply(data, function(column) sum(is.na(column)), integer(1))
+  )
+
+  x <- gtsummary::as_gtsummary(table_body, input_n = nrow(data)) |>
+    gtsummary::modify_column_hide(columns = c(variable, row_type)) |>
+    gtsummary::modify_header(label = "**Variable**", n_missing = "**Missing**")
+
+  class(x) <- c("tbl_missingness", class(x))
+  x
+}
+```
+
+The new class comes first so S3 dispatch finds methods for `tbl_missingness`. The `gtsummary` class still provides common table operations and printing.
+
+## Extend an existing function
+
+Define an `add_n.tbl_missingness()` method for the `add_n()` generic. Use `modify_table_body()` to add the count column and `modify_header()` to make it visible with a display label.
+
+```{r add-n-method}
+#' @exportS3Method gtsummary::add_n
+add_n.tbl_missingness <- function(x, ...) {
+  x |>
+    gtsummary::modify_table_body(~ dplyr::mutate(.x, n = x$input_n)) |>
+    gtsummary::modify_header(n = "**Total rows**")
+}
+```
+
+In an extension package, list `gtsummary` and `dplyr` in `Imports`. The `roxygen2` tag registers the method so `add_n()` can find it when the extension namespace is loaded.
+
+```{r render-table}
+gtsummary::trial[c("age", "marker")] |>
+  tbl_missingness() |>
+  gtsummary::add_n() |>
+  gtsummary::as_gt()
+```
