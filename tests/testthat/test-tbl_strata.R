@@ -322,3 +322,41 @@ test_that("tbl_strata(.header) exposes survey weighted/unweighted stats", {
   )
 })
 
+test_that("both stratified table functions save counts for observed combinations", {
+  df <- data.frame(
+    g1 = c("a", "b", "b", "b", NA),
+    g2 = factor(c("x", "x", "x", "y", "x"), levels = c("x", "y", "unused")),
+    value = seq_len(5L)
+  )
+  merged <- tbl_strata(df, c(g1, g2), ~ tbl_summary(.x, type = value ~ "continuous"))
+  stacked <- tbl_strata2(
+    df, c(g1, g2),
+    ~ tbl_summary(.x, type = value ~ "continuous"),
+    .combine_with = "tbl_stack",
+    .combine_args = list(quiet = TRUE)
+  )
+
+  ard <- merged$cards$tbl_strata
+  expect_s3_class(ard, "card")
+  expect_equal(ard, stacked$cards$tbl_strata)
+  expect_equal(ard$group1, rep("g1", 4L))
+  expect_equal(unlist(ard$group1_level), c("a", "b", "b", NA))
+  expect_equal(ard$variable, rep("g2", 4L))
+  expect_equal(as.character(unlist(ard$variable_level)), c("x", "x", "y", "x"))
+  expect_equal(ard$stat_name, rep("n", 4L))
+  expect_equal(unlist(ard$stat), c(1L, 2L, 1L, 1L))
+})
+
+test_that("stratum cards record weighted and unweighted survey counts", {
+  skip_if_pkg_not_installed("survey")
+
+  df <- data.frame(group = c("a", "a", "b"), weight = c(2, 3, 7), value = 1:3)
+  design <- survey::svydesign(~1, weights = ~weight, data = df)
+  result <- tbl_strata(design, group, ~ tbl_svysummary(.x, include = value, type = value ~ "continuous"))
+  ard <- result$cards$tbl_strata
+
+  expect_s3_class(ard, "card")
+  expect_equal(unlist(ard$variable_level[ard$stat_name == "n"]), c("a", "b"))
+  expect_equal(unlist(ard$stat[ard$stat_name == "n"]), c(5, 7))
+  expect_equal(unlist(ard$stat[ard$stat_name == "n_unweighted"]), c(2L, 1L))
+})

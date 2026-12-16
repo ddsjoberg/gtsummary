@@ -108,6 +108,13 @@ a missing row for the combining of the tables.
 }
 }
 
+\section{Stratum counts}{
+
+The result contains an Analysis Results Dataset (ARD) of the observed stratum
+counts in \verb{$cards$tbl_strata}. For a survey design, it contains the rounded
+weighted count and the unweighted count for each stratum.
+}
+
 \examples{
 \dontshow{if ((identical(Sys.getenv("NOT_CRAN"), "true") || identical(Sys.getenv("IN_PKGDOWN"), "true")) && gtsummary:::is_pkg_installed("broom")) withAutoprint(\{ # examplesIf}
 # Example 1 ----------------------------------
