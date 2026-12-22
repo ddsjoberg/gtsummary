@@ -1,5 +1,7 @@
 # gtsummary (development version)
 
+* `tbl_cross()` now translates its default `missing_text` and `margin_text` when a language theme is set, matching `tbl_summary()`. (#2516)
+
 # gtsummary 2.7.0
 
 ## New Features and Functions

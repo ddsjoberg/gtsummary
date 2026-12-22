@@ -71,6 +71,10 @@ tbl_cross <- function(data,
                       margin_text = "Total") {
   set_cli_abort_call()
 
+  # translate the default text, as tbl_summary() does --------------------------
+  if (missing(missing_text)) missing_text <- translate_string(missing_text)
+  if (missing(margin_text)) margin_text <- translate_string(margin_text)
+
   # check inputs ---------------------------------------------------------------
   check_not_missing(data)
   if (sum(!missing(row), !missing(col)) == 1L) {
