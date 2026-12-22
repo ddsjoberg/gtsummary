@@ -138,3 +138,21 @@ test_that("tbl_cross() works with column named missing", {
   )
 })
 
+test_that("tbl_cross() translates the default missing_text (#2516)", {
+  with_gtsummary_theme(
+    theme_gtsummary_language("fr"),
+    expect_true(
+      translate_string("Unknown", "fr") %in%
+        tbl_cross(trial, row = response, col = trt)$table_body$label
+    )
+  )
+
+  # user-supplied text is kept as is
+  with_gtsummary_theme(
+    theme_gtsummary_language("fr"),
+    expect_true(
+      "Not recorded" %in%
+        tbl_cross(trial, row = response, col = trt, missing_text = "Not recorded")$table_body$label
+    )
+  )
+})
