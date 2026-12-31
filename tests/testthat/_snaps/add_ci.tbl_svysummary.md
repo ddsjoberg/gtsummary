@@ -102,3 +102,41 @@
       1     Tumor Response   132 (68%)   61%, 75%
       2              Grade    64 (32%)   26%, 39%
 
+# add_ci() with tbl_svysummary(percent = c('row', 'cell')) and overall column
+
+    Code
+      as.data.frame(add_ci(add_overall(tbl_svysummary(svy_api, by = both, include = stype,
+        percent = "row"))), col_label = FALSE)
+    Output
+        label       stat_0 ci_stat_0      stat_1 ci_stat_1      stat_2 ci_stat_2
+      1 stype         <NA>      <NA>        <NA>      <NA>        <NA>      <NA>
+      2     E 4,874 (100%)      <NA> 1,083 (22%)  17%, 29% 3,791 (78%)  71%, 83%
+      3     H   474 (100%)      <NA>   237 (50%)  27%, 73%   237 (50%)  27%, 73%
+      4     M   846 (100%)      <NA>   372 (44%)  20%, 71%   474 (56%)  29%, 80%
+
+---
+
+    Code
+      as.data.frame(add_ci(add_overall(tbl_svysummary(svy_api, by = both, include = stype,
+        percent = "cell"))), col_label = FALSE)
+    Output
+        label      stat_0 ci_stat_0      stat_1  ci_stat_1      stat_2  ci_stat_2
+      1 stype        <NA>      <NA>        <NA>       <NA>        <NA>       <NA>
+      2     E 4,874 (79%)  67%, 87% 1,083 (17%)   13%, 24% 3,791 (61%)   52%, 70%
+      3     H  474 (7.7%) 3.5%, 16%  237 (3.8%) 1.5%, 9.2%  237 (3.8%) 1.5%, 9.2%
+      4     M   846 (14%) 8.4%, 21%  372 (6.0%)  2.5%, 14%  474 (7.7%)  4.1%, 14%
+
+# add_ci() with tbl_svysummary(percent = c('row', 'cell')) without a `by` variable
+
+    Code
+      as.data.frame(add_ci(tbl_svysummary(svy_api, include = stype, percent = "row")),
+      col_label = FALSE)
+    Message
+      Row percentages in a table without a `by` variable are 100% by definition, and no confidence interval is shown for "stype".
+    Output
+        label       stat_0 ci_stat_0
+      1 stype         <NA>      <NA>
+      2     E 4,874 (100%)      <NA>
+      3     H   474 (100%)      <NA>
+      4     M   846 (100%)      <NA>
+
