@@ -800,3 +800,29 @@ test_that("add_ci.tbl_svysummary() ordering for factors", {
       dplyr::pull(ci_stat_2)
   )
 })
+
+test_that("add_ci.tbl_svysummary() places the CIs in the correct columns with a logical `by` variable", {
+  data(api, package = "survey")
+  apiclus1$both_lgl <- apiclus1$both == "Yes"
+  design <- survey::svydesign(id = ~dnum, weights = ~pw, data = apiclus1, fpc = ~fpc)
+
+  # the factor levels No/Yes are in the same order as FALSE/TRUE
+  get_cis <- function(by, overall) {
+    tbl <-
+      design |>
+      tbl_svysummary(
+        by = all_of(by),
+        include = c(stype, awards, api00),
+        statistic = list(api00 = "{mean}")
+      )
+    if (overall) tbl <- add_overall(tbl)
+    add_ci(tbl)$table_body |>
+      dplyr::select(dplyr::matches("^(ci_)?stat_[0-9]+$"))
+  }
+
+  for (overall in c(FALSE, TRUE)) {
+    lgl <- get_cis("both_lgl", overall)
+    fct <- get_cis("both", overall)
+    expect_equal(as.list(lgl)[names(fct)], as.list(fct))
+  }
+})

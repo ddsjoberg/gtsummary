@@ -1,5 +1,7 @@
 # gtsummary (development version)
 
+* Fixed a bug in `add_ci.tbl_svysummary()` where the confidence intervals were shown in the wrong columns when the `by` variable was logical.
+
 # gtsummary 2.7.0
 
 ## New Features and Functions
