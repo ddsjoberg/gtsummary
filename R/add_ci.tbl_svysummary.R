@@ -199,7 +199,20 @@ add_ci.tbl_svysummary <- function(x,
         cards::apply_fmt_fun()
     ) |>
     dplyr::bind_rows() |>
-    cards::tidy_ard_column_order()
+    cards::tidy_ard_column_order() |>
+    .sort_logical_by_levels(data = data, by = by)
+}
+
+# the `by` levels are matched to the table columns by order of appearance. The
+# cardx functions return logical levels as TRUE/FALSE, while the columns of the
+# table are ordered as FALSE/TRUE.
+.sort_logical_by_levels <- function(cards, data, by) {
+  if (is_empty(by) || !is.logical(data$variables[[by]])) {
+    return(cards)
+  }
+
+  is_true_level <- map_lgl(cards$group1_level, \(level) isTRUE(as.logical(level)))
+  cards[order(is_true_level), ]
 }
 
 .calculate_one_ci_ard_svysummary <- function(data, variable, by, method, conf.level, df, value) {
