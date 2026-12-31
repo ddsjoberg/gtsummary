@@ -1,5 +1,7 @@
 # gtsummary (development version)
 
+* `add_ci()` now returns confidence intervals that match the percentages in `tbl_svysummary(percent = c("row", "cell"))` tables. Previously, a message was printed and the intervals for the column percentages were shown. (#2371)
+
 # gtsummary 2.7.0
 
 ## New Features and Functions

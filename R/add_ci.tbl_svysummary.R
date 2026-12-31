@@ -27,6 +27,21 @@
 #' - `"svymedian.mean"`, `"svymedian.beta"`, `"svymedian.xlogit"`,
 #'     `"svymedian.asin"`, `"svymedian.score"` calculated via `survey::svyquantile(quantiles = 0.5)` for **continuous** variables
 #'
+#' @section Row and cell percentages:
+#'
+#' The confidence intervals for categorical variables correspond to the
+#' percentages requested in `tbl_svysummary(percent)`.
+#'
+#' - `"column"`: the proportion with each level of the variable within each level
+#'     of the `by` variable.
+#' - `"row"`: the proportion with each level of the `by` variable within each
+#'     level of the variable. The levels of the variable are
+#'     treated as domains, i.e. subsets of the survey design object. Without a `by`
+#'     variable and in the overall column, row percentages are 100% by definition
+#'     and no confidence interval is shown.
+#' - `"cell"`: the proportion with each combination of the two variables among
+#'     the observations with no missing values in either of them.
+#'
 #' @return gtsummary table
 #' @export
 #' @name add_ci.tbl_svysummary
@@ -63,10 +78,6 @@ add_ci.tbl_svysummary <- function(x,
   # check inputs ---------------------------------------------------------------
   check_scalar_range(conf.level, range = c(0, 1))
   check_string(pattern, allow_empty = TRUE)
-  if (!"column" %in% x$inputs$percent) {
-    cli::cli_inform("The {.fun add_ci} function is meant to work with {.code tbl_svysummary(percent={cli::cli_format('column')})},
-                     but {.code tbl_svysummary(percent={cli::cli_format(x$inputs$percent)})} was used.")
-  }
 
   # process inputs -------------------------------------------------------------
   cards::process_selectors(
@@ -155,23 +166,40 @@ add_ci.tbl_svysummary <- function(x,
     }
   )
 
+  # row percentages without a `by` variable are 100% by definition -------------
+  variables_row_percent <-
+    keep(include, \(v) x$inputs$percent == "row" && x$inputs$type[[v]] %in% c("categorical", "dichotomous"))
+  if (is_empty(x$inputs$by) && !is_empty(variables_row_percent)) {
+    cli::cli_inform(
+      "Row percentages in a table without a {.arg by} variable are 100% by definition,
+       and no confidence interval is shown for {.val {variables_row_percent}}."
+    )
+  }
+
   # calculate ARD CIs ----------------------------------------------------------
   x$cards$add_ci <-
     .calculate_add_ci_cards_svysummary(data = x$inputs$data, include = include, by = x$inputs$by,
                                        method = method, style_fun = style_fun, conf.level = conf.level,
                                        overall= "add_overall" %in% names(x$call_list), df = df,
-                                       value = x$inputs$value)
+                                       value = x$inputs$value, percent = x$inputs$percent)
 
   # finalize styling of the table ----------------------------------------------
-  brdg_add_ci(x, pattern = pattern, statistic = statistic, include = include,
-              conf.level = conf.level, updated_call_list = updated_call_list)
+  x <- brdg_add_ci(x, pattern = pattern, statistic = statistic, include = include,
+                   conf.level = conf.level, updated_call_list = updated_call_list)
+
+  # overall row percentages are not estimated, and their CI cells are left blank
+  if (!is_empty(variables_row_percent) && "ci_stat_0" %in% names(x$table_body)) {
+    x$table_body$ci_stat_0[x$table_body$variable %in% variables_row_percent] <- NA_character_
+  }
+
+  x
 }
 
-.calculate_add_ci_cards_svysummary <- function(data, include, by, method, style_fun, conf.level, overall = FALSE, df, value) {
+.calculate_add_ci_cards_svysummary <- function(data, include, by, method, style_fun, conf.level, overall = FALSE, df, value, percent) {
   lst_cards <-
     lapply(
       include,
-      FUN = \(v) .calculate_one_ci_ard_svysummary(data = data, variable = v, by = by, method = method, conf.level = conf.level, df = df, value = value)
+      FUN = \(v) .calculate_one_ci_ard_svysummary(data = data, variable = v, by = by, method = method, conf.level = conf.level, df = df, value = value, percent = percent)
     ) |>
     set_names(include)
 
@@ -180,7 +208,7 @@ add_ci.tbl_svysummary <- function(x,
     lst_cards <-
       lapply(
         include,
-        FUN = \(v) .calculate_one_ci_ard_svysummary(data = data, variable = v, by = NULL, method = method, conf.level = conf.level, df = df, value = value)
+        FUN = \(v) .calculate_one_ci_ard_svysummary(data = data, variable = v, by = NULL, method = method, conf.level = conf.level, df = df, value = value, percent = percent)
       ) |>
       set_names(include) |>
       append(lst_cards)
@@ -199,10 +227,21 @@ add_ci.tbl_svysummary <- function(x,
         cards::apply_fmt_fun()
     ) |>
     dplyr::bind_rows() |>
-    cards::tidy_ard_column_order()
+    cards::tidy_ard_column_order() |>
+    .sort_logical_by_levels(data = data, by = by, percent = percent)
 }
 
-.calculate_one_ci_ard_svysummary <- function(data, variable, by, method, conf.level, df, value) {
+.calculate_one_ci_ard_svysummary <- function(data, variable, by, method, conf.level, df, value, percent) {
+  # row and cell percentages for categorical variables are handled separately
+  if (startsWith(method[[variable]], "svyprop") && percent %in% c("row", "cell")) {
+    fn <-
+      switch(percent,
+        "row" = .calculate_svyprop_ci_row,
+        "cell" = .calculate_svyprop_ci_cell
+      )
+    return(fn(data, variable, by, method[[variable]], conf.level, df, value))
+  }
+
   switch(
     method[[variable]],
     # continuous variables
@@ -225,4 +264,173 @@ add_ci.tbl_svysummary <- function(x,
     "svymedian" = cardx::ard_continuous_ci(data, variables = all_of(variable), by = any_of(by), conf.level = conf.level, method = "svymedian.mean", df = df),
     "svyprop" = cardx::ard_categorical_ci(data, variables = all_of(variable), by = any_of(by), conf.level = conf.level, method = "logit", df = df, value = value)
   )
+}
+
+# CI for P(by = b | variable = v): each level of `variable` is a domain of the design
+.calculate_svyprop_ci_row <- function(data, variable, by, method, conf.level, df, value) {
+  # without a `by` variable, row percentages are 100% by definition and have no CI
+  if (is_empty(by)) {
+    ard <-
+      cardx::ard_categorical_ci(
+        data,
+        variables = all_of(variable),
+        conf.level = conf.level,
+        method = .svyprop_method(method),
+        df = df,
+        value = list()
+      ) |>
+      dplyr::mutate(
+        stat = ifelse(.data$stat_name %in% "estimate", list(1), .data$stat),
+        stat = ifelse(.data$stat_name %in% c("conf.low", "conf.high"), list(NA_real_), .data$stat),
+        warning = list(NULL),
+        error = list(NULL)
+      )
+  } else {
+    data <- .svy_fill_missing_zero_weight(data, by)
+
+    # swap the roles of the two variables, and swap the column names back after.
+    # `value = list()` ensures all levels of `by` are returned
+    ard <-
+      cardx::ard_categorical_ci(
+        data,
+        variables = all_of(by),
+        by = all_of(variable),
+        conf.level = conf.level,
+        method = .svyprop_method(method),
+        df = df,
+        value = list()
+      ) |>
+      dplyr::rename(
+        group1 = "variable", group1_level = "variable_level",
+        variable = "group1", variable_level = "group1_level"
+      )
+
+    # use the same row order as the column percentages, i.e. sorted by the `by` levels first
+    by_levels <- map_chr(ard$group1_level, as.character)
+    ard <- ard[order(match(by_levels, unique(by_levels))), ]
+  }
+
+  # the percentage is undefined for levels without any (weighted) observations
+  observed <- stats::weights(data, "sampling") > 0
+  observed_levels <- unique(as.character(data$variables[[variable]][observed]))
+  ard |>
+    dplyr::mutate(
+      stat =
+        ifelse(
+          .data$stat_name %in% c("estimate", "conf.low", "conf.high") &
+            !map_chr(.data$variable_level, as.character) %in% .env$observed_levels,
+          list(NA_real_),
+          .data$stat
+        )
+    ) |>
+    .finalize_svyprop_ci_ard(value = value[[variable]])
+}
+
+# CI for P(variable = v, by = b) among observations with a non-missing `variable`.
+# Observations with a missing `by` have already been removed in `tbl_svysummary()`.
+.calculate_svyprop_ci_cell <- function(data, variable, by, method, conf.level, df, value) {
+  data <-
+    inject(subset(data, !is.na(!!sym(variable)))) |>
+    .svy_fill_missing_zero_weight(c(by, variable))
+
+  # without a `by` variable, the cell percentages are the marginal percentages
+  if (is_empty(by)) {
+    ard <-
+      cardx::ard_categorical_ci(
+        data,
+        variables = all_of(variable),
+        conf.level = conf.level,
+        method = .svyprop_method(method),
+        df = df,
+        value = list()
+      )
+    return(.finalize_svyprop_ci_ard(ard, value = value[[variable]]))
+  }
+
+  by_levels <- .svy_unique_levels(data$variables[[by]])
+  variable_levels <- .svy_unique_levels(data$variables[[variable]])
+  df_cells <-
+    tidyr::expand_grid(group1_level = as.list(by_levels), variable_level = as.list(variable_levels))
+
+  # add a factor to the design identifying the row of `df_cells` each observation belongs to
+  data$variables[["..gts_cell_id.."]] <-
+    factor(
+      (match(data$variables[[by]], by_levels) - 1L) * length(variable_levels) +
+        match(data$variables[[variable]], variable_levels),
+      levels = seq_len(nrow(df_cells))
+    )
+
+  ard <-
+    cardx::ard_categorical_ci(
+      data,
+      variables = "..gts_cell_id..",
+      conf.level = conf.level,
+      method = .svyprop_method(method),
+      df = df,
+      value = list()
+    )
+
+  # replace the cell ID with the levels of the `by` and summary variables
+  cell_id <- map_int(ard$variable_level, as.integer)
+  ard |>
+    dplyr::mutate(
+      group1 = .env$by,
+      group1_level = df_cells$group1_level[cell_id],
+      variable = .env$variable,
+      variable_level = df_cells$variable_level[cell_id]
+    ) |>
+    .finalize_svyprop_ci_ard(value = value[[variable]])
+}
+
+.finalize_svyprop_ci_ard <- function(ard, value) {
+  # for dichotomous variables, keep the summarized value only
+  if (!is_empty(value)) {
+    ard <- ard |> dplyr::filter(unlist(.data$variable_level) %in% .env$value)
+  }
+
+  ard |>
+    # an interval that cannot be calculated is reported as `NA`
+    cards::replace_null_statistic() |>
+    dplyr::ungroup() |>
+    cards::tidy_ard_column_order()
+}
+
+# subsetting a calibrated or post-stratified design keeps the excluded rows with a
+# weight of zero. These rows do not contribute to the results, but `NA` values in
+# them would propagate to the estimates, and are replaced with an arbitrary level.
+.svy_fill_missing_zero_weight <- function(data, variables) {
+  for (v in variables) {
+    is_missing <- is.na(data$variables[[v]])
+    if (any(is_missing)) {
+      data$variables[[v]][is_missing] <- data$variables[[v]][!is_missing][1]
+    }
+  }
+  data
+}
+
+.svyprop_method <- function(method) {
+  if (method == "svyprop") "logit" else sub("^svyprop\\.", "", method)
+}
+
+# unobserved factor levels are included, and logical levels are always `c(TRUE, FALSE)`
+.svy_unique_levels <- function(x) {
+  if (is.logical(x)) {
+    return(c(TRUE, FALSE))
+  }
+  if (is.factor(x)) {
+    return(factor(levels(x), levels = levels(x)))
+  }
+  sort(unique(x))
+}
+
+# the `by` levels are matched to the table columns by order of appearance. The
+# cardx functions return logical levels as TRUE/FALSE, while the columns of the
+# table are ordered as FALSE/TRUE.
+.sort_logical_by_levels <- function(cards, data, by, percent) {
+  if (percent %in% "column" || is_empty(by) || !is.logical(data$variables[[by]])) {
+    return(cards)
+  }
+
+  is_true_level <- map_lgl(cards$group1_level, \(level) isTRUE(as.logical(level)))
+  cards[order(is_true_level), ]
 }

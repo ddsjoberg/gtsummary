@@ -75,6 +75,24 @@ calculated via \code{survey::svyciprop()} for \strong{categorical} variables
 }
 }
 
+\section{Row and cell percentages}{
+
+
+The confidence intervals for categorical variables correspond to the
+percentages requested in \code{tbl_svysummary(percent)}.
+\itemize{
+\item \code{"column"}: the proportion with each level of the variable within each level
+of the \code{by} variable.
+\item \code{"row"}: the proportion with each level of the \code{by} variable within each
+level of the variable. The levels of the variable are
+treated as domains, i.e. subsets of the survey design object. Without a \code{by}
+variable and in the overall column, row percentages are 100\% by definition
+and no confidence interval is shown.
+\item \code{"cell"}: the proportion with each combination of the two variables among
+the observations with no missing values in either of them.
+}
+}
+
 \examples{
 \dontshow{if ((identical(Sys.getenv("NOT_CRAN"), "true") || identical(Sys.getenv("IN_PKGDOWN"), "true")) && gtsummary:::is_pkg_installed("survey") && gtsummary:::is_pkg_installed("broom",  ref = "cardx")) withAutoprint(\{ # examplesIf}
 data(api, package = "survey")
